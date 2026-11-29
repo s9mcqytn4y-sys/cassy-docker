@@ -1,0 +1,58 @@
+name: Tier 2 - Nightly & Pre-Release Perf/Security Gate
+
+on:
+  schedule:
+    - cron: "0 20 * * *" # 03:00 WIB daily
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: "Base URL for k6 read SLO check (e.g. https://pos.abbdullaziz.online)"
+        required: false
+        default: "https://pos.abbdullaziz.online"
+      store_slug:
+        description: "Store slug for public menu benchmark"
+        required: false
+        default: "central-cafe"
+      load_mode:
+        description: "k6 profile: smoke or pilot"
+        required: false
+        default: "smoke"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy-config-and-secrets:
+    name: Trivy Deep Config & Secret Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run Trivy config & secret scan
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: misconfig,secret
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+  k6-slo-benchmark:
+    name: k6 Menu Read SLO Benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run k6 MenuLoadTest SLO
+        run: |
+          docker run --rm -i \
+            -e NGINX_URL="${{ inputs.target_url }}" \
+            -e STORE_SLUG="${{ inputs.store_slug }}" \
+            -e LOAD_MODE="${{ inputs.load_mode }}" \
+            -v "$PWD/Test:/scripts:ro" \
+            grafana/k6:0.55.0 run /scripts/MenuLoadTest.js
