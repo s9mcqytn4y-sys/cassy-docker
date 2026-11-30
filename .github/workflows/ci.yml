@@ -49,9 +49,9 @@ jobs:
           COMPOSE_DATABASE_URL: postgres://cassy_app:ci@postgres:5432/cassy_prod?sslmode=disable
           API_IMAGE_DIGEST: sha256:0000000000000000000000000000000000000000000000000000000000000000
           JWT_SECRET_KEY: ci-jwt-secret-key-minimum-32-characters
-          FRONTEND_URL: https://demo.abbdullaziz.online
-          APP_PUBLIC_URL: https://demo.abbdullaziz.online
-          ALLOWED_ORIGINS: https://demo.abbdullaziz.online
+          FRONTEND_URL: https://pos.abbdullaziz.online
+          APP_PUBLIC_URL: https://pos.abbdullaziz.online
+          ALLOWED_ORIGINS: https://pos.abbdullaziz.online
           EMAIL_FROM_ADDRESS: noreply@cassy.id
           SMTP_USERNAME: ci@cassy.id
           SMTP_PASSWORD: ci_smtp_password
@@ -80,6 +80,27 @@ jobs:
 
       - name: Validate Postgres init script syntax
         run: sh -n Postgres/InitCassyRoles.sh
+
+      - name: Validate Nginx security headers (Demo & Prod)
+        run: |
+          set -euo pipefail
+          for cfg in Nginx/NginxDemo.conf Nginx/NginxProd.conf; do
+            for header in Content-Security-Policy X-Content-Type-Options X-Frame-Options Referrer-Policy Strict-Transport-Security; do
+              if ! grep -q "$header" "$cfg"; then
+                echo "Missing required security header '$header' in $cfg" >&2
+                exit 1
+              fi
+            done
+          done
+          echo "All required Nginx security headers present in Demo & Prod configs."
+
+      - name: Trivy IaC & Config Security Scan (CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: "1"
 
       - name: Validate Prometheus alert rules
         run: |

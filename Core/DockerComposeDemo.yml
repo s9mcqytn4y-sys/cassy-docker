@@ -230,6 +230,11 @@ services:
   tunnel:
     image: cloudflare/cloudflared:2026.10.2
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *default-logging
     # Named Tunnel (cassy-demo -> https://pos.abbdullaziz.online) when CLOUDFLARE_TUNNEL_TOKEN is set.
     # For an ephemeral Quick Tunnel without a token, set CLOUDFLARE_TUNNEL_COMMAND="--url http://nginx:80".
     environment:

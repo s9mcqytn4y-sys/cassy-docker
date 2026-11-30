@@ -202,6 +202,11 @@ services:
     # Optional until the frontend exists (decision W3): DeployRelease.sh enables the profile when a web digest is given.
     profiles: ["web"]
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *default-logging
     depends_on:
       api:
         condition: service_healthy
@@ -210,6 +215,12 @@ services:
       PORT: "3000"
     networks:
       - cassy-edge
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
     deploy:
       resources:
         limits:
@@ -250,6 +261,11 @@ services:
     image: cloudflare/cloudflared:2026.10.2
     container_name: CassyTunnelProd
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *default-logging
     command: tunnel --no-autoupdate --metrics 127.0.0.1:2000 run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN must be set (docs/Setup/Deploy.md)}
@@ -280,6 +296,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    logging: *default-logging
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
     environment:
       CASSY_CLIENT: ${CASSY_CLIENT:-${MYCAFFE_CLIENT:?CASSY_CLIENT must be set}}
