@@ -43,7 +43,9 @@ def main():
         subprocess.run(["pwsh", "-NoProfile", "-File", str(Path(__file__).parent.parent /
                         "Scripts" / "Invoke-ChaosBenchmark.ps1")], check=True)
         after, _ = request("GET", f"/api/v1/pos/shifts/{shift_id}/x-report", token=cashier)
-        require(before == after, "chaos changed the fixture shift ledger")
+        stable_before = {key: value for key, value in before.items() if key != "generated_at"}
+        stable_after = {key: value for key, value in after.items() if key != "generated_at"}
+        require(stable_before == stable_after, "chaos changed the fixture shift ledger")
         (args.output / "ChaosLedger.json").write_text(json.dumps({"before": before, "after": after}, indent=2), encoding="utf-8")
         if args.capacity:
             run_k6("MenuLoadTest.js", args.output, "pilot")
