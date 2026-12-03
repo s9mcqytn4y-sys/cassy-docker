@@ -14,6 +14,7 @@ const serverErrors = new Counter("order_5xx");
 const ordersCreated = new Counter("orders_created");
 const orderReplays = new Counter("order_replays");
 const throttledOrders = new Counter("throttled_orders");
+const recoveredOrders = new Counter("recovered_orders");
 const expectedOrderStatus = http.expectedStatuses(200, 201, 429);
 const headers = { "Content-Type": "application/json", "X-CSRF-Protection": "1" };
 const items = [{ product_id: productId, quantity: 1 }];
@@ -37,14 +38,23 @@ export const options = {
       iterations: 20,
       startTime: "10s",
     },
+    throttle_recovery: {
+      executor: "shared-iterations",
+      exec: "throttleRecovery",
+      vus: 1,
+      iterations: 1,
+      startTime: "75s",
+    },
   },
   thresholds: {
     order_5xx: ["count==0"],
     orders_created: ["count==1"],
     order_replays: ["count>0"],
     throttled_orders: ["count>0"],
+    recovered_orders: ["count==1"],
     "checks{scenario:idempotency_storm}": ["rate==1"],
     "checks{scenario:quote_stress}": ["rate==1"],
+    "checks{scenario:throttle_recovery}": ["rate==1"],
     "http_req_duration{scenario:quote_stress}": ["p(95)<500"],
     "http_req_failed{scenario:quote_stress}": ["rate<0.005"],
   },
@@ -93,4 +103,13 @@ export function teardown({ cookie }) {
   if (response.status !== 200 || response.json("orders").length !== 1) {
     throw new Error("Idempotency storm must persist exactly one order for its guest session");
   }
+}
+
+export function throttleRecovery({ cookie, key }) {
+  // The storm starts at 10s; the 60s session window has elapsed by this checkpoint.
+  const res = http.post(`${base}/api/v1/public/guest/orders`, JSON.stringify({ idempotency_key: key, items }), {
+    headers: { ...headers, Cookie: `__Secure-mc_guest=${cookie}` },
+  });
+  recoveredOrders.add(res.status === 200 ? 1 : 0);
+  check(res, { "session recovers with the existing order after throttle window": (r) => r.status === 200 });
 }
