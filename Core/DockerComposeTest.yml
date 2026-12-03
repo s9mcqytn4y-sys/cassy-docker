@@ -99,6 +99,7 @@ services:
       MIDTRANS_MERCHANT_ID: G000000000
       MIDTRANS_SERVER_KEY: SB-Mid-server-demo-placeholder
       MIDTRANS_CLIENT_KEY: SB-Mid-client-demo-placeholder
+      CREDENTIAL_ENCRYPTION_KEY: local-fixture-byok-encryption-key
       # S4-Q8: every Midtrans call goes to the stub below (the API refuses this in production).
       MIDTRANS_API_BASE_URL: http://midtrans-stub:9200
       EMAIL_DRIVER: log
@@ -122,10 +123,10 @@ services:
     volumes:
       - ../Test/ToxiproxyConfig.json:/config/ToxiproxyConfig.json:ro
     ports:
-      - "18080:18080"
+      - "127.0.0.1:18080:18080"
       # Never toggled by tests: lets a test create orders while cassy_api is cut (S3-Q2).
-      - "18081:18081"
-      - "8474:8474"
+      - "127.0.0.1:18081:18081"
+      - "127.0.0.1:8474:8474"
     healthcheck:
       test: ["CMD", "/toxiproxy-cli", "list"]
       interval: 3s
@@ -156,8 +157,8 @@ services:
     volumes:
       - ../Test/EscposSink.py:/sink/EscposSink.py:ro
     ports:
-      - "9100:9100"
-      - "9101:9101"
+      - "127.0.0.1:9100:9100"
+      - "127.0.0.1:9101:9101"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9101/health')"]
       interval: 3s
@@ -174,7 +175,7 @@ services:
     volumes:
       - ../Test/MidtransStub.py:/stub/MidtransStub.py:ro
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9200/_stub/health')"]
       interval: 3s
@@ -192,7 +193,7 @@ services:
       - ../Nginx/NginxProd.conf:/etc/nginx/nginx.conf:ro
       - ../Nginx/Maintenance:/etc/nginx/maintenance:ro
     ports:
-      - "18090:80"
+      - "127.0.0.1:18090:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
       interval: 3s

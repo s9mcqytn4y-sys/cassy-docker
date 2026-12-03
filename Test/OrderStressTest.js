@@ -1,15 +1,22 @@
 // Pilot F&B Realistic Write/Checkout Stress SLO (Tier 2):
 // 1. Peak 100 VU + 250 VU spike on server quote endpoint (p95 < 500ms, failed < 0.5%).
-// 2. Idempotency storm: 20 concurrent identical Idempotency-Key submits must never trigger 5xx.
+// 2. Idempotency storm: 20 authenticated guest submissions produce one order.
+// Open a shift for the fixture store before running this test.
 import http from "k6/http";
 import { check, sleep } from "k6";
 import { Counter } from "k6/metrics";
 
-const base = __ENV.API_URL || "http://127.0.0.1:18090";
+const base = __ENV.API_URL || "http://127.0.0.1:18080";
 const store = __ENV.STORE_SLUG || "e2e-kasir";
-const productId = __ENV.PRODUCT_ID || "00000000-0000-0000-0000-000000000001";
-const variantId = __ENV.VARIANT_ID || "00000000-0000-0000-0000-000000000002";
+const productId = __ENV.PRODUCT_ID || "e2e00020-0000-4000-8000-000000000002";
+const tableQr = __ENV.TABLE_QR || "e2e-kasir-meja-u1-qrcode";
 const serverErrors = new Counter("order_5xx");
+const ordersCreated = new Counter("orders_created");
+const orderReplays = new Counter("order_replays");
+const throttledOrders = new Counter("throttled_orders");
+const expectedOrderStatus = http.expectedStatuses(200, 201, 429);
+const headers = { "Content-Type": "application/json", "X-CSRF-Protection": "1" };
+const items = [{ product_id: productId, quantity: 1 }];
 
 export const options = {
   scenarios: {
@@ -33,36 +40,46 @@ export const options = {
   },
   thresholds: {
     order_5xx: ["count==0"],
+    orders_created: ["count==1"],
+    order_replays: ["count>0"],
+    "checks{scenario:idempotency_storm}": ["rate==1"],
     "http_req_duration{scenario:quote_stress}": ["p(95)<500"],
     "http_req_failed{scenario:quote_stress}": ["rate<0.005"],
   },
 };
 
+export function setup() {
+  const session = http.post(`${base}/api/v1/public/qr/${tableQr}/session`, "{}", { headers });
+  const cookie = session.cookies["__Secure-mc_guest"]?.[0]?.value;
+  if (!cookie) throw new Error(`Fixture session unavailable (HTTP ${session.status}); confirm the store shift is open`);
+  return { cookie, key: `k6-order-${Date.now()}` };
+}
+
 export function quoteFlow() {
   const payload = JSON.stringify({
     order_type: "dine_in",
-    items: [{ product_id: productId, variant_id: variantId, quantity: 1 }],
+    items,
   });
   const res = http.post(`${base}/api/v1/public/stores/${store}/orders/quote`, payload, {
     headers: { "Content-Type": "application/json" },
   });
-  if (res.status >= 500) serverErrors.add(1);
-  check(res, { "quote non-5xx": (r) => r.status < 500 });
+  serverErrors.add(res.status >= 500 ? 1 : 0);
+  check(res, { "quote accepted": (r) => r.status === 200 });
   sleep(1);
 }
 
-export function idempotencyStorm() {
+export function idempotencyStorm({ cookie, key }) {
   const payload = JSON.stringify({
-    idempotency_key: "k6-idempotency-storm-fixed-key",
-    order_type: "dine_in",
-    items: [{ product_id: productId, variant_id: variantId, quantity: 1 }],
+    idempotency_key: key,
+    items,
   });
   const res = http.post(`${base}/api/v1/public/guest/orders`, payload, {
-    headers: {
-      "Content-Type": "application/json",
-      "X-CSRF-Protection": "1",
-    },
+    headers: { ...headers, Cookie: `__Secure-mc_guest=${cookie}` },
+    responseCallback: expectedOrderStatus,
   });
-  if (res.status >= 500) serverErrors.add(1);
-  check(res, { "idempotency storm no 5xx": (r) => r.status < 500 });
+  serverErrors.add(res.status >= 500 ? 1 : 0);
+  ordersCreated.add(res.status === 201 ? 1 : 0);
+  orderReplays.add(res.status === 200 ? 1 : 0);
+  throttledOrders.add(res.status === 429 ? 1 : 0);
+  check(res, { "order created, replayed or rate-limited": (r) => [200, 201, 429].includes(r.status) });
 }

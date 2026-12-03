@@ -11,6 +11,7 @@ services:
     environment:
       APP_ENV: "staging"
       MIDTRANS_IS_PRODUCTION: "false"
+      PLATFORM_MIDTRANS_IS_PRODUCTION: "false"
       SENTRY_ENVIRONMENT: "staging"
       # Demo WhatsApp receipts through the whatsmeow bridge (W12); production uses the Cloud API.
       WHATSAPP_DRIVER: "bridge"
