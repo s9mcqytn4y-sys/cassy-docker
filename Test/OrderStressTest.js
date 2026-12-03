@@ -20,6 +20,7 @@ const headers = { "Content-Type": "application/json", "X-CSRF-Protection": "1" }
 const items = [{ product_id: productId, quantity: 1 }];
 
 export const options = {
+  teardownTimeout: "2m",
   scenarios: {
     quote_stress: {
       executor: "ramping-vus",
