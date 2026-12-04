@@ -43,8 +43,8 @@ export const options = {
   thresholds: {
     order_5xx: ["count==0"],
     orders_created: ["count==1"],
-    order_replays: ["count>0"],
-    throttled_orders: ["count>0"],
+    order_replays: ["count==9"],
+    throttled_orders: ["count==10"],
     recovered_orders: ["count==1"],
     "checks{scenario:idempotency_storm}": ["rate==1"],
     "checks{scenario:quote_stress}": ["rate==1"],
