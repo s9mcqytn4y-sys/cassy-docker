@@ -15,13 +15,17 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+if (-not ([uri]$ToxiproxyAdminUrl).IsLoopback -or -not ([uri]$ProxiedApiUrl).IsLoopback) {
+    throw "The chaos benchmark requires loopback endpoints for the disposable test stack."
+}
+
 function Invoke-Toxi {
     param([string]$Method, [string]$Path, [string]$Body = $null)
     $uri = "$ToxiproxyAdminUrl$Path"
     if ($Body) {
-        return Invoke-RestMethod -Method $Method -Uri $uri -Body $Body -ContentType "application/json" -TimeoutSec 10
+        return Invoke-RestMethod -Method $Method -Uri $uri -UserAgent "CassyQaChaosBenchmark" -Body $Body -ContentType "application/json" -TimeoutSec 10
     }
-    return Invoke-RestMethod -Method $Method -Uri $uri -TimeoutSec 10
+    return Invoke-RestMethod -Method $Method -Uri $uri -UserAgent "CassyQaChaosBenchmark" -TimeoutSec 10
 }
 
 Write-Host "[Chaos] Checking Toxiproxy admin at $ToxiproxyAdminUrl..."

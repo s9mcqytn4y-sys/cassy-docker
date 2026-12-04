@@ -6,3 +6,4 @@ VpsGateway/.env.vps-gateway
 !VpsGateway/.env.vps-gateway.example
 *.log
 *.bak
+Test/__pycache__/

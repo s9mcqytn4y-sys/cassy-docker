@@ -14,7 +14,7 @@ on:
         required: false
         default: "central-cafe"
       load_mode:
-        description: "k6 profile: smoke or pilot"
+        description: "k6 profile: smoke, cafe, or pilot"
         required: false
         default: "smoke"
 
