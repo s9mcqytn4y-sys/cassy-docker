@@ -20,7 +20,7 @@ const headers = { "Content-Type": "application/json", "X-CSRF-Protection": "1" }
 const items = [{ product_id: productId, quantity: 1 }];
 
 export const options = {
-  teardownTimeout: "2m",
+  teardownTimeout: "12m",
   scenarios: {
     quote_stress: {
       executor: "ramping-vus",
@@ -91,8 +91,9 @@ export function idempotencyStorm({ cookie, key }) {
 }
 
 export function teardown({ cookie, key }) {
-  // Wait after all storm requests finish, since arrivals can spread under load.
-  sleep(61);
+  // GuestHandler ordersPerGuest permits 10 orders per 10-minute sliding window.
+  // Start the cooldown after every storm request has finished.
+  sleep(601);
   const recovered = http.post(`${base}/api/v1/public/guest/orders`, JSON.stringify({ idempotency_key: key, items }), {
     headers: { ...headers, Cookie: `__Secure-mc_guest=${cookie}` },
   });
