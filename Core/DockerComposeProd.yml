@@ -233,13 +233,15 @@ services:
           memory: 256M
 
   nginx:
-    image: nginx:1.27-alpine
+    image: docker.io/library/nginx:1.27-alpine
     container_name: CassyNginxProd
     restart: unless-stopped
     logging: *default-logging
     # No published ports (IN1, P0-07): only the tunnel reaches Nginx on the edge network.
+    command: ["sh", "/etc/nginx/StartWithContainerDns.sh"]
     volumes:
-      - ../Nginx/NginxProd.conf:/etc/nginx/nginx.conf:ro
+      - ../Nginx/NginxProd.conf:/etc/nginx/CassySource.conf:ro
+      - ../Nginx/StartWithContainerDns.sh:/etc/nginx/StartWithContainerDns.sh:ro
       # Static 503 pages and the maintenance.on switch (scripts/deploy/SetMaintenance.sh).
       - ../Nginx/Maintenance:/etc/nginx/maintenance:ro
     healthcheck:
