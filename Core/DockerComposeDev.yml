@@ -1,10 +1,10 @@
-# Cassy by AzureDevID - Local Development Docker Compose
+# Cassy by AzureDevID - Local Development via Podman
 # Uses official PostgreSQL 18 volume layout (/var/lib/postgresql) and HTTP :80 reverse proxy.
 # For production VPS deployment, use Core/DockerComposeProd.yml.
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: docker.io/library/postgres:18-alpine
     container_name: CassyPostgresDev
     restart: unless-stopped
     environment:
@@ -34,7 +34,7 @@ services:
   api:
     build:
       context: ${CASSY_BACKEND_DIR:-../../CassyBackend}
-      dockerfile: deploy/docker/Dockerfile
+      dockerfile: deploy/Containerfile
     container_name: CassyApiDev
     restart: unless-stopped
     depends_on:
@@ -89,11 +89,11 @@ services:
       start_period: 5s
 
   nginx:
-    image: nginx:1.27-alpine
+    image: docker.io/library/nginx:1.27-alpine
     container_name: CassyNginxDev
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${HTTP_PORT:-80}:80"
+      - "127.0.0.1:${HTTP_PORT:-18089}:80"
     volumes:
       - ../Nginx/Nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
@@ -105,6 +105,7 @@ services:
   wa-bridge:
     build:
       context: ${CASSY_BACKEND_DIR:-../../CassyBackend}/cmd/wa-bridge
+      dockerfile: Containerfile
     container_name: CassyWaBridgeDev
     profiles: ["whatsapp"]
     environment:

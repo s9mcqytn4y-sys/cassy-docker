@@ -140,7 +140,7 @@ services:
       - "127.0.0.1:9100:9100"
       - "127.0.0.1:9101:9101"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9101/health')"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9101/health"]
       interval: 3s
       timeout: 3s
       retries: 10
@@ -157,7 +157,7 @@ services:
     ports:
       - "127.0.0.1:9200:9200"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9200/_stub/health')"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9200/_stub/health"]
       interval: 3s
       timeout: 3s
       retries: 10
