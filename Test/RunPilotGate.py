@@ -15,7 +15,7 @@ def run_k6(script, output, mode=None):
     host = "host.containers.internal" if os.name == "nt" else "127.0.0.1"
     command = ["podman", "run", "--rm"]
     if os.name != "nt":
-        command += ["--network", "host", "--user", f"{os.getuid()}:{os.getgid()}"]
+        command += ["--network", "host", "--userns=keep-id", "--user", f"{os.getuid()}:{os.getgid()}"]
     command += ["-e", f"API_URL=http://{host}:18080", "-e", f"NGINX_URL=http://{host}:18090"]
     if mode:
         command += ["-e", f"LOAD_MODE={mode}"]
