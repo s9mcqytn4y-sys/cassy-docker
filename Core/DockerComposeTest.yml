@@ -13,9 +13,7 @@
 #   9200   fake Midtrans (tests settle charges: POST /_stub/charges/<order_id>/settle)
 #   18090  production Nginx (NginxProd.conf) in front of the API, for the PWA-08 k6 menu load test
 #
-# Usage:
-#   CASSY_BACKEND_DIR=../../CassyBackend docker compose -f Core/DockerComposeTest.yml up -d --wait
-#   docker compose -f Core/DockerComposeTest.yml down -v
+# Lifecycle and readiness checks are owned by CassyClient/.github/scripts/StartCassyTestStack.sh.
 #
 # CASSY_API_IMAGE pins the API build under test (default: latest main from GHCR).
 # All credentials below are fixed test values for a disposable database, never reuse them.
@@ -29,7 +27,7 @@ x-test-db: &test-db
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: docker.io/library/postgres:18-alpine
     environment:
       POSTGRES_DB: cassy_test
       POSTGRES_USER: postgres
@@ -49,7 +47,7 @@ services:
       retries: 30
 
   redis:
-    image: redis:8-alpine
+    image: docker.io/library/redis:8-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -60,9 +58,6 @@ services:
   migrate:
     image: ${CASSY_API_IMAGE:-ghcr.io/s9mcqytn4y-sys/cassy-api:main}
     restart: "no"
-    depends_on:
-      postgres:
-        condition: service_healthy
     environment:
       <<: *test-db
       APP_ENV: staging
@@ -78,13 +73,6 @@ services:
 
   api:
     image: ${CASSY_API_IMAGE:-ghcr.io/s9mcqytn4y-sys/cassy-api:main}
-    depends_on:
-      redis:
-        condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
-      midtrans-stub:
-        condition: service_healthy
     environment:
       <<: *test-db
       PORT: "8080"
@@ -117,9 +105,6 @@ services:
   toxiproxy:
     image: ghcr.io/shopify/toxiproxy:2.12.0
     command: ["-host=0.0.0.0", "-config=/config/ToxiproxyConfig.json"]
-    depends_on:
-      api:
-        condition: service_healthy
     volumes:
       - ../Test/ToxiproxyConfig.json:/config/ToxiproxyConfig.json:ro
     ports:
@@ -136,7 +121,7 @@ services:
   # Cup labels (S4-Q3): the real print agent claims TSPL jobs from the API and prints them on the sink.
   # Built from the backend checkout at start-up; the token matches the e2e seed's label printer.
   print-agent:
-    image: golang:1.27-alpine
+    image: docker.io/library/golang:1.27-alpine
     working_dir: /src
     command: ["go", "run", "./cmd/print-agent", "-config", "/config/PrintAgentTest.json"]
     environment:
@@ -145,14 +130,9 @@ services:
     volumes:
       - ${CASSY_BACKEND_DIR:-../../CassyBackend}:/src:ro
       - ../Test/PrintAgentTest.json:/config/PrintAgentTest.json:ro
-    depends_on:
-      api:
-        condition: service_healthy
-      escpos-sink:
-        condition: service_healthy
 
   escpos-sink:
-    image: python:3.12-alpine
+    image: docker.io/library/python:3.12-alpine
     command: ["python", "-u", "/sink/EscposSink.py"]
     volumes:
       - ../Test/EscposSink.py:/sink/EscposSink.py:ro
@@ -168,7 +148,7 @@ services:
   # Fake Midtrans Core API (S4-Q8): charges stay pending until a test settles them, then a webhook
   # signed with the charge's own server key goes to the API, like the real provider.
   midtrans-stub:
-    image: python:3.12-alpine
+    image: docker.io/library/python:3.12-alpine
     command: ["python", "-u", "/stub/MidtransStub.py"]
     environment:
       WEBHOOK_URL: http://api:8080/api/v1/payments/midtrans/webhook
@@ -185,10 +165,7 @@ services:
   # PWA-08 (S5-Q3): the production Nginx config in front of the API, so the k6 menu load test measures
   # the real rate limits and micro-cache. The web container is optional in that config.
   nginx:
-    image: nginx:1.27-alpine
-    depends_on:
-      api:
-        condition: service_healthy
+    image: docker.io/library/nginx:1.27-alpine
     volumes:
       - ../Nginx/NginxProd.conf:/etc/nginx/nginx.conf:ro
       - ../Nginx/Maintenance:/etc/nginx/maintenance:ro

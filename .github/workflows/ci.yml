@@ -38,6 +38,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Install Podman and its Compose provider
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq podman podman-compose
+
       - name: Validate Compose configurations
         env:
           DB_NAME: cassy_prod
@@ -70,13 +75,14 @@ jobs:
           WA_BRIDGE_IMAGE_DIGEST: sha256:0000000000000000000000000000000000000000000000000000000000000000
           WHATSAPP_BRIDGE_TOKEN: ci
         run: |
-          docker compose -f Core/DockerComposeDev.yml config -q
-          docker compose -f Core/DockerComposeDemo.yml config -q
-          docker compose -f Core/DockerComposeProd.yml config -q
-          docker compose -f Core/DockerComposeProd.yml -f Core/DockerComposeDemoVps.yml config -q
+          podman-compose -f Core/DockerComposeDev.yml config >/dev/null
+          podman-compose -f Core/DockerComposeTest.yml config >/dev/null
+          podman-compose -f Core/DockerComposeDemo.yml config >/dev/null
+          podman-compose -f Core/DockerComposeProd.yml config >/dev/null
+          podman-compose -f Core/DockerComposeProd.yml -f Core/DockerComposeDemoVps.yml config >/dev/null
           touch VpsGateway/.env.vps-gateway
-          docker compose -f VpsGateway/DockerComposeVpsGateway.yml config -q
-          rm -f VpsGateway/.env.vps-gateway
+          trap 'rm -f VpsGateway/.env.vps-gateway' EXIT
+          podman-compose -f VpsGateway/DockerComposeVpsGateway.yml config >/dev/null
 
       - name: Validate Postgres init script syntax
         run: sh -n Postgres/InitCassyRoles.sh
@@ -104,7 +110,7 @@ jobs:
 
       - name: Validate Prometheus alert rules
         run: |
-          docker run --rm --entrypoint promtool \
+          podman run --rm --entrypoint promtool \
             -v "$PWD/Monitoring:/monitoring:ro" \
             -w /monitoring \
-            prom/prometheus:v3.2.1 test rules alert-rules.test.yml
+            docker.io/prom/prometheus:v3.2.1 test rules alert-rules.test.yml
