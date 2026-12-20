@@ -18,12 +18,16 @@ Application source code does NOT live here: Go backend lives in `CassyBackend`, 
 - **Active demo domains**: Live demo runs on `https://pos.abbdullaziz.online` (PWA + Nginx proxy) and `https://api.abbdullaziz.online` (API); `demo.abbdullaziz.online` is retired. Ensure only one Cloudflare tunnel connector is active (`cassy-demo-tunnel-1`, with Windows `Cloudflared` service stopped/manual).
 - **No emoji or em dash**: Keep docs, compose comments, and CI logs clean.
 
+## Local development
+
+Run the development stack with rootless Podman and podman-compose in WSL 2. From Windows, use `Scripts/ComposeControl.ps1 -Stack Dev`. The local Nginx proxy binds to loopback on port 18089. The Cloudflare ingress example points to that proxy.
+
 ## Verification Before Commit
 
 ```bash
-docker compose -f Core/DockerComposeDev.yml config -q
-docker compose -f Core/DockerComposeDemo.yml config -q
-docker compose -f Core/DockerComposeProd.yml config -q
-docker compose -f Core/DockerComposeProd.yml -f Core/DockerComposeDemoVps.yml config -q
+podman-compose -f Core/DockerComposeDev.yml config >/dev/null
+podman-compose -f Core/DockerComposeDemo.yml config >/dev/null
+podman-compose -f Core/DockerComposeProd.yml config >/dev/null
+podman-compose -f Core/DockerComposeProd.yml -f Core/DockerComposeDemoVps.yml config >/dev/null
 sh -n Postgres/InitCassyRoles.sh
 ```

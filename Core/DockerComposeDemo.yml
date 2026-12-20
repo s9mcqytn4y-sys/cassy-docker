@@ -62,7 +62,7 @@ services:
   migrate:
     build:
       context: ${CASSY_BACKEND_DIR:-../../CassyBackend}
-      dockerfile: deploy/docker/Dockerfile
+      dockerfile: deploy/Containerfile
     image: cassy-api:demo
     restart: "no"
     security_opt:
@@ -176,7 +176,7 @@ services:
     image: cassy-web:demo
     build:
       context: ${CASSY_CLIENT_DIR:-../../CassyClient}
-      dockerfile: apps/web/Dockerfile
+      dockerfile: apps/web/Containerfile
       args:
         NEXT_PUBLIC_APP_URL: ${APP_PUBLIC_URL:-https://pos.abbdullaziz.online}
         # Marketing pages read prices at build (FL-Q6); the build fails without a reachable plans API.

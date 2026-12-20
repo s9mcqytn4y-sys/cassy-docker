@@ -2,6 +2,7 @@
 param(
     [ValidateSet("Dev", "Demo", "Prod", "VpsGateway")]
     [string]$Stack = "Dev",
+    [string]$Distribution = "",
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$ComposeArgs = @("ps")
 )
@@ -9,18 +10,18 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$DockerRoot = Split-Path -Parent $PSScriptRoot
-$ComposeMap = @{
-    "Dev"        = Join-Path $DockerRoot "Core\DockerComposeDev.yml"
-    "Demo"       = Join-Path $DockerRoot "Core\DockerComposeDemo.yml"
-    "Prod"       = Join-Path $DockerRoot "Core\DockerComposeProd.yml"
-    "VpsGateway" = Join-Path $DockerRoot "VpsGateway\DockerComposeVpsGateway.yml"
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$composeFiles = @{
+    Dev        = "Core/DockerComposeDev.yml"
+    Demo       = "Core/DockerComposeDemo.yml"
+    Prod       = "Core/DockerComposeProd.yml"
+    VpsGateway = "VpsGateway/DockerComposeVpsGateway.yml"
 }
 
-$ComposeFile = $ComposeMap[$Stack]
-if (-not (Test-Path $ComposeFile)) {
-    throw "Compose file not found: $ComposeFile"
+$wslArgs = @()
+if ($Distribution) {
+    $wslArgs += @('--distribution', $Distribution)
 }
 
-& docker compose -f $ComposeFile @ComposeArgs
+& wsl.exe @wslArgs --cd $repoRoot --exec podman-compose -p ('cassy-' + $Stack.ToLowerInvariant()) -f $composeFiles[$Stack] @ComposeArgs
 exit $LASTEXITCODE

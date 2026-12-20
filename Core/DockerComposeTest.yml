@@ -140,7 +140,7 @@ services:
       - "127.0.0.1:9100:9100"
       - "127.0.0.1:9101:9101"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9101/health')"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9101/health"]
       interval: 3s
       timeout: 3s
       retries: 10
@@ -157,7 +157,7 @@ services:
     ports:
       - "127.0.0.1:9200:9200"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9200/_stub/health')"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9200/_stub/health"]
       interval: 3s
       timeout: 3s
       retries: 10
@@ -166,8 +166,10 @@ services:
   # the real rate limits and micro-cache. The web container is optional in that config.
   nginx:
     image: docker.io/library/nginx:1.27-alpine
+    command: ["sh", "/etc/nginx/StartWithContainerDns.sh"]
     volumes:
-      - ../Nginx/NginxProd.conf:/etc/nginx/nginx.conf:ro
+      - ../Nginx/NginxProd.conf:/etc/nginx/CassySource.conf:ro
+      - ../Nginx/StartWithContainerDns.sh:/etc/nginx/StartWithContainerDns.sh:ro
       - ../Nginx/Maintenance:/etc/nginx/maintenance:ro
     ports:
       - "127.0.0.1:18090:80"

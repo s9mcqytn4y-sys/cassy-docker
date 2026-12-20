@@ -12,15 +12,15 @@ from MeasureDineInPilot import DRAWER, OPENING_FLOAT, login, request, require, r
 def run_k6(script, output, mode=None):
     summary = output / f"{Path(script).stem}{mode or ''}.json"
     summary.unlink(missing_ok=True)
-    host = "host.docker.internal" if os.name == "nt" else "127.0.0.1"
-    command = ["docker", "run", "--rm"]
+    host = "host.containers.internal" if os.name == "nt" else "127.0.0.1"
+    command = ["podman", "run", "--rm"]
     if os.name != "nt":
-        command += ["--network", "host", "--user", f"{os.getuid()}:{os.getgid()}"]
+        command += ["--network", "host", "--userns=keep-id", "--user", f"{os.getuid()}:{os.getgid()}"]
     command += ["-e", f"API_URL=http://{host}:18080", "-e", f"NGINX_URL=http://{host}:18090"]
     if mode:
         command += ["-e", f"LOAD_MODE={mode}"]
     command += ["-v", f"{Path(__file__).parent.resolve()}:/scripts:ro",
-                "-v", f"{output.resolve()}:/evidence", "grafana/k6:1.3.0", "run",
+                "-v", f"{output.resolve()}:/evidence", "docker.io/grafana/k6:1.3.0", "run",
                 f"--summary-export=/evidence/{Path(script).stem}{mode or ''}.json", f"/scripts/{script}"]
     subprocess.run(command, check=True)
     require(summary.is_file() and bool(json.loads(summary.read_text(encoding="utf-8")).get("metrics")),

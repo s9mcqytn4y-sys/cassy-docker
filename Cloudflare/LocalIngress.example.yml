@@ -1,0 +1,4 @@
+ingress:
+  - hostname: api.cassy-qa.example.invalid
+    service: http://127.0.0.1:18089
+  - service: http_status:404
